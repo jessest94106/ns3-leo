@@ -40,6 +40,18 @@ established between two nodes.
 
 Topologies may be constructed using ``MockDevice`` and ``MockChannel``.
 
+```
+./ns3 clean
+
+./ns3 configure --build-profile=debug --enable-examples --enable-tests
+
+./ns3 build
+
+./ns3 run "leo-orbit --orbitFile=src/leo/data/orbits/starlink.csv --duration=1000 --traceFile=os.log"
+
+vi os.log
+```
+
 Helpers
 =======
 
