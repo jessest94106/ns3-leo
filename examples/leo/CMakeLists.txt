@@ -6,3 +6,8 @@ build_example(
     ${libleo}
     ${libmobility}
 )
+
+build_example(
+  NAME leo-link
+  
+)
