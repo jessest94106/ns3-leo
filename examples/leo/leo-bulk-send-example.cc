@@ -24,7 +24,7 @@
 #include "ns3/network-module.h"
 #include "ns3/aodv-module.h"
 #include "ns3/udp-server.h"
-#include "ns3/epidemic-routing-module.h"
+//#include "ns3/epidemic-routing-module.h"
 
 using namespace ns3;
 
@@ -105,6 +105,7 @@ int main (int argc, char *argv[])
   NetDeviceContainer utNet = utCh.Install (satellites, stations);
 
   InternetStackHelper stack;
+  /*
   if (routingProto == "epidemic")
     {
       EpidemicHelper epidemic;
@@ -122,7 +123,18 @@ int main (int argc, char *argv[])
         aodv.Set ("NetDiameter", UintegerValue (2*ttlThresh));
         }
       stack.SetRoutingHelper (aodv);
+    }*/
+
+  AodvHelper aodv;
+  aodv.Set ("EnableHello", BooleanValue (false));
+  //aodv.Set ("HelloInterval", TimeValue (Seconds (10)));
+  if (ttlThresh != 0)
+    {
+      aodv.Set ("TtlThreshold", UintegerValue (ttlThresh));
+      aodv.Set ("NetDiameter", UintegerValue (2*ttlThresh));
     }
+
+  stack.SetRoutingHelper (aodv);
 
   // Install internet stack on nodes
   stack.Install (satellites);

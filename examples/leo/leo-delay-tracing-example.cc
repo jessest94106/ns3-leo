@@ -22,7 +22,6 @@
 #include "ns3/network-module.h"
 #include "ns3/aodv-module.h"
 #include "ns3/udp-server.h"
-#include "ns3/epidemic-routing-module.h"
 
 using namespace ns3;
 
@@ -79,6 +78,9 @@ TraceIpDrop (std::string context, const Ipv4Header &header, Ptr< const Packet > 
       break;
     case Ipv4L3Protocol::DROP_ROUTE_ERROR:
       res = "Route error";
+      break;
+    case Ipv4L3Protocol::DROP_DUPLICATE:
+      res = "Drop Duplicate error";
       break;
     };
   std::cout << Simulator::Now () << ":" << context << ":" << packet->GetUid () << ":" << interface << ":" << header.GetSource () << ":" << header.GetDestination () << ":" << res << std::endl;
@@ -142,8 +144,7 @@ int main (int argc, char *argv[])
     }
   else
     {
-      satellites = orbit.Install ({ LeoOrbit (1200, 20, 32, 16),
-      				  LeoOrbit (1180, 30, 12, 10) });
+      satellites = orbit.Install ({ LeoOrbit (1200, 20, 1, 1)});
     }
 
   LeoGndNodeHelper ground;
@@ -157,6 +158,7 @@ int main (int argc, char *argv[])
   NetDeviceContainer utNet = utCh.Install (satellites, stations);
 
   InternetStackHelper stack;
+  /*
   if (routingProto == "epidemic")
     {
       EpidemicHelper epidemic;
@@ -175,7 +177,17 @@ int main (int argc, char *argv[])
         }
       stack.SetRoutingHelper (aodv);
     }
-
+  */
+  
+  AodvHelper aodv;
+  aodv.Set ("EnableHello", BooleanValue (false));
+  //aodv.Set ("HelloInterval", TimeValue (Seconds (10)));
+  if (ttlThresh != 0)
+    {
+    aodv.Set ("TtlThreshold", UintegerValue (ttlThresh));
+    aodv.Set ("NetDiameter", UintegerValue (2*ttlThresh));
+    }
+  stack.SetRoutingHelper (aodv);
   // Install internet stack on nodes
   stack.Install (satellites);
   stack.Install (stations);
