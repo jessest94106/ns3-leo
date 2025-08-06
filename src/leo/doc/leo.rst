@@ -195,5 +195,15 @@ to measure the throughput inbetween two nodes. The throughput is logged to the `
 Validation
 **********
 
+leo-link
+********
+The following covers the steps to run the leo-link example. Nothing of note to be printed just yet.
+
+```
+./ns3 configure --build-profile=optimized --enable-examples --enable-tests
+./ns3 build
+./ns3 run "leo-link"
+```
+
 Much of the module is covered using tests. The evalutation of the module in
 part of the project thesis.
