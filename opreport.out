@@ -1,0 +1,12 @@
+CPU: Intel Architectural Perfmon, speed 1497.6 MHz (estimated)
+Counted CPU_CLK_UNHALTED events (Clock cycles when not halted) with a unit mask of 0x00 (No unit mask) count 100000
+samples  %        symbol name
+60       37.2671  ns3::Ptr<ns3::Packet const>::~Ptr()
+60       37.2671  ns3::Ptr<ns3::Packet>::~Ptr()
+11        6.8323  _Sp_counted_base<(__gnu_cxx::_Lock_policy)2>::_M_release()
+7         4.3478  __cxx11::_List_base<ns3::AttributeConstructionList::Item>::_M_clear()
+6         3.7267  __cxx11::string::_M_assign(__cxx11::string const&)
+5         3.1056  vector<shared_ptr<ns3::CallbackComponentBase>>::~vector()
+4         2.4845  ns3::Ptr<ns3::Node>::~Ptr()
+2         1.2422  __cxx11::string::_M_dispose()
+2         1.2422  ns3::TimeValue::~TimeValue()

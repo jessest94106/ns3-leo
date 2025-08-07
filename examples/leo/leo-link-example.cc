@@ -40,6 +40,7 @@ int main(int argc, char* argv[]) {
     }
 
     else {
+        std::cout << "I AM HERE\n";
         satellites = orbitHelper.Install({LeoOrbit(1000, 15, 1, 1)});
     }
 
@@ -91,9 +92,11 @@ int main(int argc, char* argv[]) {
     ApplicationContainer clientApps = udpClient.Install(client);
     clientApps.Start(Seconds(2));
     clientApps.Stop(Seconds(10));
+    
 
     Simulator::Run();
     Simulator::Destroy();
+    /**/
 
     return 0;
 }
