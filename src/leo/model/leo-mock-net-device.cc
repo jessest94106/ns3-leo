@@ -37,7 +37,7 @@ LeoMockNetDevice::GetTypeId (void)
     .SetGroupName ("Leo")
     .AddConstructor<LeoMockNetDevice> ()
     .AddAttribute ("DeviceType", "The type of the mocked device",
-                   EnumValue<DeviceType>(),
+                   EnumValue(DeviceType::GND),
                    MakeEnumAccessor<DeviceType>(&LeoMockNetDevice::m_deviceType),
                    MakeEnumChecker (
                      DeviceType::GND, "ns3::LeoMockNetDevice::NetDeviceType::GND",

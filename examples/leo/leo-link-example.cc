@@ -3,26 +3,53 @@
 #include "ns3/core-module.h"
 #include "ns3/mobility-module.h"
 #include "ns3/leo-module.h"
+#include "ns3/network-module.h"
+#include "ns3/aodv-module.h"
+#include "ns3/udp-server.h"
 
 using namespace ns3;
 
+Address remote;
+
+static void
+EchoRx (std::string context, Ptr<const Packet> packet)
+{
+  SeqTsHeader seqTs;
+  Ptr<Packet> p = packet->Copy ();
+  p->RemoveHeader (seqTs);
+
+  std::cout << Simulator::Now () << ":" << context << ":" << packet->GetUid() << ":" << seqTs.GetSeq () << ":" << Simulator::Now () - seqTs.GetTs () << std::endl;
+}
+
+static void
+TraceIpForward (std::string context, const Ipv4Header &header, Ptr<const Packet> packet, uint32_t interface)
+{
+  if (header.GetDestination () == Ipv4Address::ConvertFrom (remote))
+    {
+      std::cout << Simulator::Now () << ":" << context  << ":" << packet->GetUid () << ":" << interface << ":" << header.GetSource () << ":" << header.GetDestination () << std::endl;
+    }
+}
+
 int main(int argc, char* argv[]) {
-    const LeoLatLong SD_STATION(43.735, -96.62);
-    const LeoLatLong AK_NP_STATION( 64.804, -147.5000);
+    const LeoLatLong AK_STATION (51.399, 10.536);
+
     const uint16_t PORT = 10;
+
+    Time::SetResolution (Time::NS);
 
     CommandLine cmd;
 
     std::string orbitFile;
     std::string traceFile;
     std::string duration = "60s";
-    std::string constellation = "TelesatGateway";
+    std::string constellation = "StarlinkGateway";
 
     // Setup values and parse arguments
     cmd.AddValue("orbitFile", "CSV file w/ orbit parameters", orbitFile);
     cmd.AddValue("traceFile", "Output file to store mobility trace in", traceFile);
     cmd.AddValue("duration", "Duration of simulation in seconds", duration);
     cmd.AddValue("constellation", "LEO constellation link settings name", constellation);
+    cmd.AddValue("destOnly", "ns3::aodv::RoutingProtocol::DestinationOnly");
 
     cmd.Parse(argc, argv);
 
@@ -31,7 +58,6 @@ int main(int argc, char* argv[]) {
     LeoChannelHelper channelHelper;
 
     NodeContainer satellites;
-    NodeContainer test;
     NodeContainer groundStations;
 
     // Install orbiting nodes
@@ -40,63 +66,76 @@ int main(int argc, char* argv[]) {
     }
 
     else {
-        std::cout << "I AM HERE\n";
-        satellites = orbitHelper.Install({LeoOrbit(1000, 15, 1, 1)});
+        // Hardcoded orbits
+        satellites = orbitHelper.Install({
+            LeoOrbit(1150.0, 53.0, 32, 50),
+            LeoOrbit(1110.0, 53.8, 32, 50),
+            LeoOrbit(1130.0, 74.0, 8, 50),
+            LeoOrbit(1275.0, 81.0, 5, 75),
+            LeoOrbit(1325.0, 70.0, 6, 75)});
     }
 
+    NodeContainer sources = gndHelper.Install(20, 20);
+
     // Install ground nodes
-    groundStations = gndHelper.Install(SD_STATION, AK_NP_STATION);
+    groundStations = gndHelper.Install(AK_STATION);
+    sources.Add(groundStations);
 
     // Set attributes of constellation's Channels
     channelHelper.SetConstellation(constellation);
 
     // Create netContainer to assign IP addresses for communication channel
-    NetDeviceContainer netContainer = channelHelper.Install(satellites, groundStations);
+    NetDeviceContainer netContainer = channelHelper.Install(satellites, sources);
 
     // Allocates internet stacks on to node(s)
     InternetStackHelper stack;
+    AodvHelper aodvHelper;
 
+    aodvHelper.Set("EnableHello", BooleanValue (false));
+    stack.SetRoutingHelper(aodvHelper);
+ 
     // Setup stacks onto satellite and ground stations
     stack.Install(satellites);
-    stack.Install(groundStations);
-
-    std::cout << satellites.GetN() << "\n";
-
+    stack.Install(sources);
+    
     Ipv4AddressHelper addressHelper;
-    addressHelper.SetBase("10.1.1.0", "255.255.255.0");
+    addressHelper.SetBase("10.1.0.0", "255.255.0.0");
 
     // Assign addresses to nodes in net container
-    Ipv4InterfaceContainer interfaces = addressHelper.Assign(netContainer);
-    
-    // Create UDP server and client
-    UdpEchoServerHelper udpServer(PORT);
+    addressHelper.Assign(netContainer);
 
     // UDP client will be one of the ground stations
     // UDP server will be a single satellite
     Ptr<Node> client = groundStations.Get(0);
     Ptr<Node> serverSat = satellites.Get(0);
 
+    // Create UDP server
+    UdpEchoServerHelper udpServer(PORT);
     ApplicationContainer serverApps = udpServer.Install(serverSat);
 
-    // Set start and end times to generate traffic for server
-    serverApps.Start(Seconds(1));
-    serverApps.Stop(Seconds(10));
+    ApplicationContainer clientApps;
+    remote = serverSat->GetObject<Ipv4> ()->GetAddress (1, 0).GetLocal ();
+    UdpEchoClientHelper echoClient(remote, PORT);
 
-    // Setup UDP client
-    // TODO: Update these with overrideable values
-    UdpEchoClientHelper udpClient(interfaces.GetAddress(1), PORT);
-    udpClient.SetAttribute("MaxPackets", UintegerValue(1));
-    udpClient.SetAttribute("Interval", TimeValue(Seconds(1)));
-    udpClient.SetAttribute("PacketSize", UintegerValue(1024));
+    echoClient.SetAttribute ("MaxPackets", UintegerValue (100));
+    echoClient.SetAttribute ("Interval", TimeValue (Seconds (1.0)));
+    echoClient.SetAttribute ("PacketSize", UintegerValue (1024));
 
-    ApplicationContainer clientApps = udpClient.Install(client);
-    clientApps.Start(Seconds(2));
-    clientApps.Stop(Seconds(10));
-    
+    clientApps.Add(echoClient.Install(client));
 
+    Config::Connect ("/NodeList/*/ApplicationList/*/$ns3::UdpEchoServer/Rx",
+  		   MakeCallback (&EchoRx));
+
+    //Config::Connect ("/NodeList/*/$ns3::Ipv4L3Protocol/UnicastForward",
+	//	       MakeCallback (&TraceIpForward));
+
+    std::cerr << "LOCAL =" << client->GetId () << std::endl;
+    std::cerr << "REMOTE=" << serverSat->GetId () << ",addr=" << Ipv4Address::ConvertFrom (remote) << std::endl;
+
+
+    Simulator::Stop(Seconds(1000));
     Simulator::Run();
     Simulator::Destroy();
-    /**/
 
     return 0;
 }

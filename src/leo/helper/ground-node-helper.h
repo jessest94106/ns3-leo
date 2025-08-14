@@ -74,6 +74,13 @@ public:
   			 const LeoLatLong &location2);
 
   /**
+   * \brief Install a node at a location
+   * \param location Specified location
+   * \returns a node container containing nodes using the specified attributes
+   */
+  NodeContainer Install (const LeoLatLong &location);
+
+  /**
    * \brief Set an attribute for each node
    * \param name name of the attribute
    * \param value value of the attribute

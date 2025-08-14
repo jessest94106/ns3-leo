@@ -14,7 +14,7 @@ build_example(
     ${libcore}
     ${libleo}
     ${libmobility}
-    ${libpoint-to-point}
+    ${libaodv}
 )
 
 build_example(

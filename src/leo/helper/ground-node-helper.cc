@@ -130,4 +130,24 @@ LeoGndNodeHelper::Install (const LeoLatLong &location1,
   return nodes;
 }
 
+NodeContainer LeoGndNodeHelper::Install(const LeoLatLong& location)
+{
+  NS_LOG_FUNCTION (this << location);
+
+  NodeContainer nodes;
+  Vector pos = GetEarthPosition(location);
+
+  Ptr<ConstantPositionMobilityModel> mob = CreateObject<ConstantPositionMobilityModel>();
+  mob->SetPosition (pos);
+
+  Ptr<Node> node = m_gndNodeFactory.Create<Node>();
+  node->AggregateObject(mob);
+  nodes.Add (node);
+  NS_LOG_INFO ("Added ground node at " << pos);
+
+  NS_LOG_INFO ("Added " << nodes.GetN () << " ground nodes");
+
+  return nodes;
+}
+
 }; // namespace ns3
