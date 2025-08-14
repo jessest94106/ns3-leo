@@ -11,6 +11,7 @@ using namespace ns3;
 
 Address remote;
 
+// Trace sink for packet that was receieved. Outputs: current timestamp, trace context, packet's unique ID, sequence number, delay, and size of packet
 static void
 EchoRx (std::string context, Ptr<const Packet> packet)
 {
@@ -18,22 +19,56 @@ EchoRx (std::string context, Ptr<const Packet> packet)
   Ptr<Packet> p = packet->Copy ();
   p->RemoveHeader (seqTs);
 
-  std::cout << Simulator::Now () << ":" << context << ":" << packet->GetUid() << ":" << seqTs.GetSeq () << ":" << Simulator::Now () - seqTs.GetTs () << std::endl;
+  std::cout << Simulator::Now () << ":" << context << ":" << packet->GetUid() << ":" << seqTs.GetSeq () << ":" << Simulator::Now () - seqTs.GetTs () << ":" << packet->GetSerializedSize() << "\n";
 }
 
+/*
+// Trace sink for IP packet that was forwarded
 static void
 TraceIpForward (std::string context, const Ipv4Header &header, Ptr<const Packet> packet, uint32_t interface)
 {
-  if (header.GetDestination () == Ipv4Address::ConvertFrom (remote))
-    {
-      std::cout << Simulator::Now () << ":" << context  << ":" << packet->GetUid () << ":" << interface << ":" << header.GetSource () << ":" << header.GetDestination () << std::endl;
+  if (header.GetDestination () == Ipv4Address::ConvertFrom (remote)) {
+      std::cout << Simulator::Now () << ":" << context  << ":" << packet->GetUid () << ":" << interface << ":" << header.GetSource () << ":" << header.GetDestination () << "\n";
     }
+}
+*/
+
+std::streambuf* coutbuf = std::cout.rdbuf();
+std::ofstream out;
+
+// Redirects output to given trace file
+static void RedirectOutput(std::string traceFile) {
+    out.open (traceFile);
+
+    if (out.is_open ()) {
+        std::cout << "Redirecting output to: " << traceFile  << "\n";
+        std::cout.rdbuf(out.rdbuf());
+    }
+}
+
+// Close output and restore std::cout
+static void CloseOutput() {
+    out.close();
+    std::cout.rdbuf(coutbuf);
+}
+
+// Setup config traces
+static void SetupConfig() {
+    Config::Connect ("/NodeList/*/ApplicationList/*/$ns3::UdpEchoServer/Rx",
+        MakeCallback (&EchoRx));
+
+    //Config::Connect ("/NodeList/*/$ns3::Ipv4L3Protocol/UnicastForward",
+    //    MakeCallback (&TraceIpForward));
 }
 
 int main(int argc, char* argv[]) {
     const LeoLatLong AK_STATION (51.399, 10.536);
-
     const uint16_t PORT = 10;
+    const uint32_t NUM_GND_STATIONS = 20;
+    const uint32_t MAX_PACKETS = 100;
+    const uint32_t PACKET_SIZE = 1024;
+
+    const Ipv4Mask MASK = "255.255.0.0";
 
     Time::SetResolution (Time::NS);
 
@@ -41,7 +76,7 @@ int main(int argc, char* argv[]) {
 
     std::string orbitFile;
     std::string traceFile;
-    std::string duration = "60s";
+    double duration = 100;
     std::string constellation = "StarlinkGateway";
 
     // Setup values and parse arguments
@@ -53,6 +88,7 @@ int main(int argc, char* argv[]) {
 
     cmd.Parse(argc, argv);
 
+    // Helpers and containers
     LeoOrbitNodeHelper orbitHelper;
     LeoGndNodeHelper gndHelper;
     LeoChannelHelper channelHelper;
@@ -75,7 +111,8 @@ int main(int argc, char* argv[]) {
             LeoOrbit(1325.0, 70.0, 6, 75)});
     }
 
-    NodeContainer sources = gndHelper.Install(20, 20);
+    // Setup ground station sources
+    NodeContainer sources = gndHelper.Install(NUM_GND_STATIONS, NUM_GND_STATIONS);
 
     // Install ground nodes
     groundStations = gndHelper.Install(AK_STATION);
@@ -99,43 +136,49 @@ int main(int argc, char* argv[]) {
     stack.Install(sources);
     
     Ipv4AddressHelper addressHelper;
-    addressHelper.SetBase("10.1.0.0", "255.255.0.0");
+    addressHelper.SetBase("10.1.0.0", MASK);
 
     // Assign addresses to nodes in net container
     addressHelper.Assign(netContainer);
 
-    // UDP client will be one of the ground stations
-    // UDP server will be a single satellite
+    // UDP echo client will be one of the ground stations
+    // UDP echo server will be a single satellite
     Ptr<Node> client = groundStations.Get(0);
     Ptr<Node> serverSat = satellites.Get(0);
 
-    // Create UDP server
+    // Create UDP echo server
     UdpEchoServerHelper udpServer(PORT);
     ApplicationContainer serverApps = udpServer.Install(serverSat);
 
+    // Setup UDP echo client
     ApplicationContainer clientApps;
     remote = serverSat->GetObject<Ipv4> ()->GetAddress (1, 0).GetLocal ();
     UdpEchoClientHelper echoClient(remote, PORT);
 
-    echoClient.SetAttribute ("MaxPackets", UintegerValue (100));
+    // Setup attributes for echo client
+    echoClient.SetAttribute ("MaxPackets", UintegerValue (MAX_PACKETS));
     echoClient.SetAttribute ("Interval", TimeValue (Seconds (1.0)));
-    echoClient.SetAttribute ("PacketSize", UintegerValue (1024));
+    echoClient.SetAttribute ("PacketSize", UintegerValue (PACKET_SIZE));
 
     clientApps.Add(echoClient.Install(client));
 
-    Config::Connect ("/NodeList/*/ApplicationList/*/$ns3::UdpEchoServer/Rx",
-  		   MakeCallback (&EchoRx));
+    // Setup tracing for data dump(s)
+    SetupConfig();
 
-    //Config::Connect ("/NodeList/*/$ns3::Ipv4L3Protocol/UnicastForward",
-	//	       MakeCallback (&TraceIpForward));
-
+    // Output client and server addresses
     std::cerr << "LOCAL =" << client->GetId () << std::endl;
-    std::cerr << "REMOTE=" << serverSat->GetId () << ",addr=" << Ipv4Address::ConvertFrom (remote) << std::endl;
+    std::cerr << "REMOTE=" << serverSat->GetId () << ", addr=" << Ipv4Address::ConvertFrom (remote) << std::endl;
 
+    // Setup output to tracefile, if specified
+    RedirectOutput(traceFile);
 
+    // Run simulation
     Simulator::Stop(Seconds(1000));
     Simulator::Run();
     Simulator::Destroy();
+
+    // Closes output and restores std::cout to original state
+    CloseOutput();
 
     return 0;
 }
