@@ -202,7 +202,7 @@ The following covers the steps to run the leo-link example. Nothing of note to b
 ```
 ./ns3 configure --build-profile=optimized --enable-examples --enable-tests
 ./ns3 build
-./ns3 run "leo-link"
+./ns3 run "leo-link" OR ./ns3 run "leo-link --constellation=StarlinkGateway --orbitFile=src/leo/data/orbits/starlink.csv --traceFile=test.log --duration=1000 --destOnly=true"
 ```
 
 Much of the module is covered using tests. The evalutation of the module in
